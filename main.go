@@ -2,6 +2,7 @@ package main
 
 import (
 	"log"
+	"os"
 
 	"github.com/MaulanaBarzaqi/project-management/config"
 	"github.com/MaulanaBarzaqi/project-management/controllers"
@@ -11,7 +12,7 @@ import (
 	"github.com/MaulanaBarzaqi/project-management/routes"
 	"github.com/MaulanaBarzaqi/project-management/services"
 	"github.com/gofiber/fiber/v2"
-	fiberSwagger "github.com/swaggo/fiber-swagger"
+	"github.com/gofiber/fiber/v2/middleware/cors"
 )
 
 // @title Project Management API
@@ -33,27 +34,54 @@ func main() {
 
 	seed.SeedAdmin()
 	app := fiber.New()
-	app.Get("/swagger/*", fiberSwagger.WrapHandler)
+	app.Use(cors.New(cors.Config{
+		AllowOrigins: "http://localhost:5173, http://127.0.0.1:5173",
+		AllowHeaders: "Origin, Content-Type, Accept, Authorization",
+		AllowMethods:     "GET, POST, PUT, DELETE, OPTIONS",
+		AllowCredentials: true,
+	}))
+	app.Static("/files", "./uploads/attachments")
 	// user setup
-	userRepo := repositories.NewUserRepository()
+	userRepo := repositories.NewUserRepository(config.DB)
 	userService := services.NewUserService(userRepo)
 	userController := controllers.NewUserController(userService)
 	// board setup
-	boardRepo := repositories.NewBoardRepository()
-	boardMemberRepo := repositories.NewBoardMemberRepository()
+	boardRepo := repositories.NewBoardRepository(config.DB)
+	boardMemberRepo := repositories.NewBoardMemberRepository(config.DB)
 	boardService := services.NewBoardService(boardRepo, userRepo, boardMemberRepo)
 	boardController := controllers.NewBoardController(boardService)
     // list
-	listPosRepo := repositories.NewListPositionRepository()
-	listRepo := repositories.NewListRepository()
+	listPosRepo := repositories.NewListPositionRepository(config.DB)
+	listRepo := repositories.NewListRepository(config.DB)
 	listService := services.NewListService(listRepo, listPosRepo, boardRepo)
 	listController := controllers.NewListController(listService)
+	// label
+	labelRepo := repositories.NewLabelRepository(config.DB)
 	// card
-	cardRepo := repositories.NewCardRepository()
-	cardService := services.NewCardService(cardRepo, listRepo, userRepo)
-	cardController := controllers.NewCardController(cardService) 
+	cardRepo := repositories.NewCardRepository(config.DB)
+	cardService := services.NewCardService(cardRepo, listRepo, userRepo, labelRepo)
+	// attachment
+	attachmentRepo := repositories.NewAttachmentRepository(config.DB)
+	attachmentService := services.NewAttachmentService(attachmentRepo, cardRepo, userRepo)
+	// upload dir
+	uploadDir := os.Getenv("UPLOAD_DIR")
+	if uploadDir == "" {
+		uploadDir = "./uploads/attachments"
+	}
+	cardController := controllers.NewCardController(cardService,attachmentService, uploadDir)
+	// Comment
+	commentRepo := repositories.NewCommentRepository(config.DB)
+	commentService := services.NewCommentService(commentRepo, cardRepo, userRepo)
+	commentController := controllers.NewCommentController(commentService)
 
-	routes.Setup(app,userController, boardController, listController, cardController)
+	routes.Setup(
+		app,
+		userController, 
+		boardController, 
+		listController, 
+		cardController,
+		commentController,
+	)
 
 	port := config.AppConfig.AppPort
 	log.Println("server is running on port :", port)

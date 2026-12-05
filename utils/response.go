@@ -75,6 +75,15 @@ func BadRequest(c *fiber.Ctx, message string, err string) error {
 	})
 }
 
+func Forbidden(c *fiber.Ctx, message string) error {
+	return c.Status(fiber.StatusForbidden).JSON(Response{
+		Status:       "error",
+		ResponseCode: fiber.StatusForbidden,
+		Message:      message,
+		Error:        "Insufficient permissions",
+	})
+}
+
 func NotFound(c *fiber.Ctx, message string, err string) error {
 	return c.Status(fiber.StatusNotFound).JSON(Response{
 		Status:       "Error Not Found",
